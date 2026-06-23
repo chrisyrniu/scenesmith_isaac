@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scenesmith-isaac"
+version = "0.1.0"
+description = "Load SceneSmith USD scene exports in Isaac Sim / Isaac Lab."
+readme = "README.md"
+requires-python = ">=3.10"
+# Runtime deps (isaaclab, isaaclab_assets, torch, pxr/OpenUSD) are provided by
+# the Isaac Lab environment and are intentionally NOT listed here, mirroring the
+# sage_isaac convention. This package only adds light glue on top.
+dependencies = []
+
+# No console_scripts entry point: the loader must run under the Isaac Lab Python
+# (so AppLauncher can start Omniverse Kit). Invoke scripts/load_scenesmith_scene_isaac.py
+# directly with that interpreter instead.
+
+[tool.setuptools]
+packages = ["scenesmith_isaac"]

@@ -1,0 +1,18 @@
+# Downloaded / extracted SceneSmith scene data (large; fetch via Hugging Face)
+/dataset/
+/dataset_download/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
