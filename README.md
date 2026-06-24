@@ -119,7 +119,34 @@ $ISAAC_PYTHON -u scripts/load_scenesmith_scene_isaac.py \
 $ISAAC_PYTHON -u scripts/load_scenesmith_scene_isaac.py \
     --usd ../scenesmith/dataset/scene_000/mujoco/usd/scene_scene_000.usda \
     --headless --sim-seconds 2
+
+# 5. Interactive session: drag objects with the mouse to apply forces
+$ISAAC_PYTHON -u scripts/load_scenesmith_scene_isaac.py \
+    --scene scene_000 --interactive
 ```
+
+### Interacting with objects (mouse forces)
+
+With `--interactive` the GUI stays open and the sim keeps stepping until you
+close the window, so you can play with physics directly:
+
+- **`Shift` + `Left-click` + drag** on a body → applies a force ("push/grab").
+- Works on **manipulands** (free rigid bodies) and on the links of
+  **articulated objects** (drag a drawer to slide it, a door to swing it).
+- **Static** furniture and walls don't move — the Isaac fix demoted them to pure
+  colliders (no `RigidBodyAPI`), which is intended.
+- `Space` pauses/resumes; the standard Isaac viewport navigation (Alt+drag to
+  orbit, scroll to zoom) works as usual.
+
+> How to tell which objects are draggable: dynamic ones have `PhysicsRigidBodyAPI`
+> and articulated ones have `PhysicsArticulationRootAPI` +
+> `PhysicsRevoluteJoint`/`PhysicsPrismaticJoint` in `mujoco/usd/Payload/Physics.usda`.
+
+> **Why interactive runs physics on CPU:** mouse force-drag applies forces via the
+> CPU PhysX API (`addForce`/`addTorque`), which PhysX forbids once the GPU pipeline
+> enables the direct-GPU API (you'd see `eENABLE_DIRECT_GPU_API` errors and nothing
+> would move). So `--interactive` automatically switches the **physics** device to
+> `cpu` (rendering stays on the GPU). For this scene size that's plenty fast.
 
 ### Key options
 
@@ -127,7 +154,8 @@ $ISAAC_PYTHON -u scripts/load_scenesmith_scene_isaac.py \
 |------|---------|---------|
 | `--scene NAME` / `--scene-dir DIR` / `--usd FILE` | — | Scene selector (choose one) |
 | `--dataset-dir DIR` | `../scenesmith/dataset` | Where `--scene` / `--list` look |
-| `--sim-seconds` | `5.0` | Sim duration to step (use a large value to "hold" the GUI) |
+| `--interactive` | off | Keep the GUI open + stepping for mouse force-drag (needs GUI) |
+| `--sim-seconds` | `5.0` | Sim duration to step (initial settle time when `--interactive`) |
 | `--sim-dt` | `1/60` | Physics timestep |
 | `--no-ground` | off | Skip Isaac's ground plane (the room already has a floor) |
 | `--collision` | `keep` | `keep` uses the USD's baked physics; or re-apply `mesh` / `convexHull` / `convexDecomposition` to every mesh |

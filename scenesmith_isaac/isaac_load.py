@@ -140,13 +140,16 @@ def load_scenesmith_scene(
     camera_target: tuple[float, float, float] | None = None,
     collision_override: str = "keep",
     keep_usd_physics_scene: bool = False,
+    interactive: bool = False,
+    simulation_app=None,
 ) -> None:
     """Load a SceneSmith USD export into Isaac Lab and step the simulation.
 
     Args:
         usd_path: Root ``scene_*.usda`` stage produced by the SceneSmith exporter.
         scene_name: Label used for the ``/World/<scene_name>`` prim and logs.
-        sim_seconds: Wall-clock duration (in sim time) to step.
+        sim_seconds: In interactive mode, the initial "settle" duration before
+            handing control to you; otherwise the total duration to step.
         sim_dt: Physics timestep.
         device: Isaac simulation device (e.g. ``cuda:0`` or ``cpu``).
         add_ground: Spawn Isaac Lab's ground plane at z=0.
@@ -156,6 +159,11 @@ def load_scenesmith_scene(
             re-apply ``mesh`` / ``convexHull`` / ``convexDecomposition`` to all meshes.
         keep_usd_physics_scene: Keep any PhysicsScene prims that came in via the
             reference (default deactivates them in favour of Isaac Lab's).
+        interactive: Keep the GUI open and stepping until the window is closed,
+            so you can mouse-drag dynamic bodies (Shift + Left-click + drag) to
+            apply forces. Requires a non-headless run.
+        simulation_app: The Isaac ``SimulationApp`` handle (from ``AppLauncher``);
+            required for ``interactive`` so the loop can detect window close.
     """
     import isaaclab.sim as sim_utils
     from isaaclab.sim import SimulationCfg, SimulationContext
@@ -165,6 +173,16 @@ def load_scenesmith_scene(
         raise FileNotFoundError(f"USD file does not exist: {usd_path}")
 
     prim_path = f"/World/{_sanitize(scene_name)}"
+
+    # Mouse force-drag (omni.physx.supportui) applies forces via the CPU PhysX API
+    # (addForce/addTorque), which is illegal once the GPU pipeline enables the
+    # direct-GPU API. So interactive sessions must run physics on CPU.
+    if interactive and str(device).startswith("cuda"):
+        _log(
+            f"interactive mode: forcing physics device 'cpu' (was {device!r}) so mouse "
+            "force-drag works; rendering still uses the GPU"
+        )
+        device = "cpu"
 
     _log(f"creating SimulationContext on {device} (dt={sim_dt})")
     sim = SimulationContext(SimulationCfg(dt=float(sim_dt), device=device))
@@ -211,10 +229,22 @@ def load_scenesmith_scene(
     _log("playing simulation")
     sim.play()
 
-    steps = max(1, int(round(float(sim_seconds) / float(sim_dt))))
-    _log(f"stepping simulation for {steps} steps (~{sim_seconds}s)")
-    for _ in range(steps):
+    settle_steps = max(1, int(round(float(sim_seconds) / float(sim_dt))))
+    _log(f"settling simulation for {settle_steps} steps (~{sim_seconds}s)")
+    for _ in range(settle_steps):
         sim.step(render=render)
+
+    if interactive:
+        if not render:
+            raise ValueError("interactive mode requires render=True (a non-headless run)")
+        _log(
+            "INTERACTIVE: drag dynamic bodies with Shift + Left-click + drag to apply "
+            "forces; press Space to pause/resume; close the window to exit."
+        )
+        # Step indefinitely so the UI thread keeps running and mouse interaction
+        # forces are applied. Exit cleanly when the user closes the window.
+        while simulation_app is None or simulation_app.is_running():
+            sim.step(render=True)
 
     _log(f"done: scene '{scene_name}' loaded from {usd_path}")
 

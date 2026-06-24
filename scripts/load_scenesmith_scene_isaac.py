@@ -53,8 +53,17 @@ def parse_args() -> argparse.Namespace:
         help="List discoverable scenes in --dataset-dir and exit (no Isaac launch).",
     )
 
-    parser.add_argument("--sim-seconds", type=float, default=5.0, help="How long to run the scene.")
+    parser.add_argument(
+        "--sim-seconds", type=float, default=5.0,
+        help="Duration to step. In --interactive mode this is the initial settle time.",
+    )
     parser.add_argument("--sim-dt", type=float, default=1.0 / 60.0, help="Physics timestep.")
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Keep the GUI open and stepping so you can mouse-drag bodies "
+             "(Shift + Left-click + drag) to apply forces. Implies a non-headless run.",
+    )
     parser.add_argument("--no-ground", action="store_true", help="Do not add Isaac's ground plane.")
     parser.add_argument(
         "--collision",
@@ -112,6 +121,9 @@ def main() -> None:
     if not (args.scene or args.scene_dir or args.usd):
         raise SystemExit("Specify one of --scene, --scene-dir, or --usd (or use --list).")
 
+    if args.interactive and getattr(args, "headless", False):
+        raise SystemExit("--interactive needs the GUI; drop --headless.")
+
     scene = resolve_scene(
         scene=args.scene,
         scene_dir=args.scene_dir,
@@ -146,6 +158,8 @@ def main() -> None:
             camera_target=tuple(args.camera_target) if args.camera_target is not None else None,
             collision_override=args.collision,
             keep_usd_physics_scene=args.keep_usd_physics_scene,
+            interactive=args.interactive,
+            simulation_app=simulation_app,
         )
     except BaseException:
         if args.headless:
